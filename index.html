@@ -233,8 +233,8 @@ function sub(bs,c,h,ev){
       // 通過は、出口の線から球全体が出た(真上から見て線にかからない)ときに成立。線にかかったまま止まれば未通過
       if(b.gp===k+1){
         if(sc<0)b.gp=0;                                             // 入口側へ戻った
-        else if(sc>=r){b.gp=0;if(b.own&&b.next===k){b.next=k+1;if(ev)ev.pass.push({id:b.id,gate:k})}}
-      }else if(sp<0&&sc>=0&&b.own&&b.next===k){
+        else if(sc>=r){b.gp=0;if(b.next===k){b.next=k+1;if(ev)ev.pass.push({id:b.id,gate:k})}}
+      }else if(sp<0&&sc>=0&&b.next===k){
         var u=(b.x-g.x)*(-g.dy)+(b.y-g.y)*g.dx;
         if(Math.abs(u)<=hw){
           if(sc>=r){b.next=k+1;if(ev)ev.pass.push({id:b.id,gate:k})}
