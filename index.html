@@ -31,8 +31,6 @@
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:14px/1.5 "Noto Sans JP",system-ui,sans-serif;
   padding-block:14px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
-header.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:12px}
-h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.02em}
 .app{--cl:132px;--cr:224px;display:grid;grid-template-columns:var(--cl) minmax(0,max-content) var(--cr);column-gap:10px;align-items:start;justify-content:center}
 .app.hl{--cl:0px}.app.hr{--cr:0px}
 .app.hl .left,.app.hr .right{display:none}
@@ -46,8 +44,8 @@ h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.02em}
 .lbl{font-size:12px;color:var(--muted);letter-spacing:.06em}
 .lbl.hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .lbl.hd .chk{color:var(--fg)}
-#blkShot .f small{display:block}
-#blkShot .row:first-child{align-items:end}
+label.f.in{display:flex;flex-direction:row;align-items:center;gap:6px;flex:1;min-width:0}
+label.f.in span{white-space:nowrap}
 .row{display:flex;gap:6px;align-items:center}
 .row>*{flex:1;min-width:0}
 label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);letter-spacing:.06em}
@@ -82,7 +80,7 @@ button.pt{cursor:pointer}
 .rights{font-size:13px;font-weight:700;color:var(--accent)}
 .chk{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
 .chk input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
-.turnrow{display:grid;grid-template-columns:1fr 34px;gap:8px;align-items:center}
+.turnrow{display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:center}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));
   background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:6px;font-size:13px;max-width:90vw;z-index:20}
 #dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:30;
@@ -102,9 +100,6 @@ button.pt{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
-<header class="top">
-  <h1>ゲートボールシミュレーション</h1>
-</header>
 <main class="app">
   <aside class="col left" id="colL">
     <section class="blk"><button class="btn big" id="btnMode" type="button">配</button></section>
@@ -134,8 +129,8 @@ button.pt{cursor:pointer}
     <section class="blk" id="score"></section>
     <section class="blk" id="blkShot">
       <div class="row">
-        <label class="f" for="inAngle"><span>角度 <small>（右=0、上=90）</small></span><input type="text" id="inAngle" inputmode="decimal" autocomplete="off"></label>
-        <label class="f" for="inStr"><span>強さ <small>0〜100</small></span><input type="text" id="inStr" inputmode="decimal" autocomplete="off"></label>
+        <label class="f in" for="inAngle"><span>角度</span><input type="text" id="inAngle" inputmode="decimal" autocomplete="off"></label>
+        <label class="f in" for="inStr"><span>強さ</span><input type="text" id="inStr" inputmode="decimal" autocomplete="off"></label>
       </div>
       <div class="row" id="shotBtns"><button class="btn" id="btnFoul" type="button">反</button><button class="btn primary" id="btnShot" type="button">打</button></div>
     </section>
@@ -147,7 +142,7 @@ button.pt{cursor:pointer}
     </section>
     <section class="blk" id="blkTurnSel">
       <div class="lbl hd"><span>手番</span><label class="chk" for="lockTurn"><input type="checkbox" id="lockTurn"> 手番固定</label></div>
-      <div class="turnrow"><input type="text" id="inTurn" inputmode="numeric" autocomplete="off" aria-label="手番の球番号"><span id="turnChip"></span></div>
+      <div class="turnrow"><span id="turnChip"></span><input type="text" id="inTurn" inputmode="numeric" autocomplete="off" aria-label="手番の球番号"></div>
       <div class="rights" id="rights" hidden></div>
     </section>
     <section class="blk"><div class="row"><button class="btn" id="btnClrScore" type="button">得点クリア</button><button class="btn danger" id="btnClrBoard" type="button">盤面クリア</button></div></section>
@@ -419,9 +414,15 @@ function advanceTurn(){
 }
 function sameMove(a,b){return a.k===b.k&&a.id===b.id&&(a.a||0)===(b.a||0)&&(a.s||0)===(b.s||0)&&(a.tid||0)===(b.tid||0)}
 /* S.moves[i] は hist[i] から hist[i+1] を作った操作。記録どおりなら先の履歴を残し、違えば分岐して捨てる */
+function applyPlace(e){var b=GB.ballById(S.st,e.id);b.placed=true;b.done=false;b.x=e.x;b.y=e.y;b.vx=b.vy=0;cls(b);return b}
+function snapPre(pre){var s=snap();s.pre=pre;return s}
 function pushHist(entry){
   var cur=S.moves[S.hi];
-  if(cur&&sameMove(cur,entry)){S.hist[S.hi+1]=snap();S.hi++}
+  if(cur&&sameMove(cur,entry)){
+    var pre=S.hist[S.hi+1]&&S.hist[S.hi+1].pre;     // 記録にある調整(置き直し)も再現する
+    S.hist[S.hi+1]=snap();S.hi++;
+    if(pre&&pre.length){pre.forEach(applyPlace);S.hist[S.hi]=snapPre(pre)}
+  }
   else{S.hist.length=S.hi+1;S.moves.length=S.hi;S.hist.push(snap());S.moves.push(entry);S.hi++}
 }
 /* 次の操作が打・スパークなら、手番・角度・強さをその記録に合わせる */
@@ -439,11 +440,13 @@ function commit(entry,stay){
   S.gcache=null;prefillFromMove();renderAll();
 }
 
+// スタートエリア内の置き直しはただの調整。ターンも手番も進めず、今の地点の盤面に畳み込む
 function commitPlace(b,q){
   ensureFresh();
-  b.placed=true;b.done=false;b.x=q.x;b.y=q.y;b.vx=b.vy=0;cls(b);
-  var pe={k:'place',id:b.id,x:q.x,y:q.y};pushHist(pe);
-  S.gcache=null;prefillFromMove();renderAll();
+  var pe={k:'place',id:b.id,x:q.x,y:q.y};applyPlace(pe);
+  var pre=(S.hist[S.hi].pre||[]).concat([pe]);
+  S.hist.length=S.hi+1;S.moves.length=S.hi;S.hist[S.hi]=snapPre(pre);
+  S.gcache=null;renderAll();
 }
 /* ---------- 打つ ---------- */
 function readShot(){
@@ -927,10 +930,18 @@ function stateText(rec){
   rec.entries.forEach(function(e){L.push(e.k==='foul'?'foul='+e.id:e.k==='spark'?'spark='+[e.id,e.tid,fmt(e.a,1),fmt(e.s,1)].join(','):e.k==='place'?'place='+[e.id,fmt(e.x,3),fmt(e.y,3)].join(','):'shot='+[e.id,fmt(e.a,1),fmt(e.s,1)].join(','))});
   return L.join('\n');
 }
-function recEntries(){return S.moves.slice(S.rec.start,S.hi)} // 開始地点から今の地点までの道中すべて
-function startRec(){S.rec={start:S.hi,init:snap(),mag:S.st.mag};toast('記録を開始しました（現在の配置が初期配置）');renderAll()}
+function recEntries(){ // 開始地点から今の地点までの道中すべて(置き直しは、その地点の打の前に入る)
+  var out=[],r=S.rec;
+  for(var i=r.start;i<=S.hi;i++){
+    var pre=S.hist[i].pre||[];
+    for(var j=(i===r.start?r.preN:0);j<pre.length;j++)out.push(pre[j]);
+    if(i<S.hi)out.push(S.moves[i]);
+  }
+  return out;
+}
+function startRec(){S.rec={start:S.hi,init:snap(),mag:S.st.mag,preN:(S.hist[S.hi].pre||[]).length};toast('記録を開始しました（現在の配置が初期配置）');renderAll()}
 function stopRec(){
-  var r=S.rec;r.entries=recEntries();var n=r.entries.length;
+  var r=S.rec;r.entries=recEntries();var n=r.entries.filter(function(e){return e.k!=='place'}).length;
   dlg('<div><b>記録を終了しますか？</b></div><div class="lbl">'+n+'打を記録しています。終了するとテキストを出力します。</div>'+
     '<div class="row"><button class="btn" id="dNo" type="button">続ける</button><button class="btn primary" id="dYes" type="button">終了して出力</button></div>');
   $('dYes').onclick=function(){
@@ -977,7 +988,7 @@ function loadText(txt){
   resetHist();
   ents.forEach(function(e){
     var b=GB.ballById(S.st,e.id);if(!b)return;
-    if(e.k==='place'){b.placed=true;b.done=false;b.x=e.x;b.y=e.y;cls(b);S.st.turn=e.id;S.hist.push(snap());S.moves.push(e);return}
+    if(e.k==='place'){applyPlace(e);var li=S.hist.length-1;S.hist[li]=snapPre((S.hist[li].pre||[]).concat([e]));return}
     if(!b.placed||b.done)return;
     S.st.turn=e.id;
     var keep=false;
@@ -991,7 +1002,7 @@ function loadText(txt){
     S.hist.push(snap());S.moves.push(e);
   });
   S.hi=0;restore(S.hist[0]);S.gcache=null;prefillFromMove();
-  toast(ents.length+'打の記録を読み込みました。◀▶か打で進められます');renderAll();
+  toast(ents.filter(function(e){return e.k!=='place'}).length+'打の記録を読み込みました。◀▶か打で進められます');renderAll();
 }
 window.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('dlg').hidden)closeDlg()});
 
