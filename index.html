@@ -256,7 +256,7 @@ function sub(bs,c,h,ev){
         b.x=p.x+nx*m;b.y=p.y+ny*m;
         var vn=b.vx*nx+b.vy*ny;
         if(vn<0){b.vx-=(1+E_POLE)*vn*nx;b.vy-=(1+E_POLE)*vn*ny}
-        if(p.goal&&b.own&&b.next===3){b.next=4;b.done=true;b.vx=b.vy=0;if(ev)ev.goal.push(b.id);break}
+        if(p.goal&&b.next===3){b.next=4;b.done=true;b.vx=b.vy=0;if(ev)ev.goal.push(b.id);break}
       }}}
   for(i=0;i<bs.length;i++){a=bs[i];if(a.done)continue;
     for(j=i+1;j<bs.length;j++){b=bs[j];if(b.done)continue;
