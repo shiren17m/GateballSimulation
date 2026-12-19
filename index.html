@@ -484,7 +484,7 @@ function commitPlace(b,q){
 function readShot(){
   var a=num($('inAngle').value),s=num($('inStr').value);
   if(!isFinite(a))a=0;if(!isFinite(s))s=0;
-  a=Math.round(a*10)/10;s=Math.min(100,Math.max(0,Math.round(s*10)/10));
+  s=Math.min(100,Math.max(0,s)); // 入力した値をそのまま使う(丸めない)
   return{a:a,s:s};
 }
 /* 追加打権・スパーク権の判定。戻り値: 同じ球がもう一度打つ(手番を維持する)か */
@@ -724,8 +724,8 @@ function updateUI(){
   ['btnShot','btnFoul','btnMode','btnLoad','btnRec','btnClrScore','btnClrBoard'].forEach(function(id){$(id).disabled=mv});
   $('inScale').value=fmt(S.scale,1);
   if(document.activeElement!==$('inMag'))$('inMag').value=fmt(S.st.mag,3);
-  if(document.activeElement!==$('inAngle'))$('inAngle').value=fmt(S.angle,1);
-  if(document.activeElement!==$('inStr'))$('inStr').value=fmt(S.strength,1);
+  if(document.activeElement!==$('inAngle'))$('inAngle').value=fmt(S.angle,10);
+  if(document.activeElement!==$('inStr'))$('inStr').value=fmt(S.strength,10);
   $('btnShot').textContent=S.spark?'スパーク':'打';
   var rh='';
   if(S.spark){
@@ -823,9 +823,9 @@ function aimTo(p){
   S.aim={x:p.x,y:p.y};
   var px=p.x-b.x,py=p.y-b.y,dist=Math.hypot(px,py);
   var ang=Math.atan2(-py,-px)*180/Math.PI;if(ang<0)ang+=360;
-  S.angle=Math.round(ang*10)/10;
-  S.strength=Math.min(100,Math.round(dist/3*1000)/10); // 3m引くと最大
-  $('inAngle').value=fmt(S.angle,1);$('inStr').value=fmt(S.strength,1);
+  S.angle=Math.round(ang*100)/100;
+  S.strength=Math.min(100,Math.round(dist/3*10000)/100); // 3m引くと最大
+  $('inAngle').value=fmt(S.angle,10);$('inStr').value=fmt(S.strength,10);
   requestDraw();
 }
 
@@ -922,8 +922,8 @@ function updatePos(){
   var can=!S.moving&&!!b&&(pl||!b.placed||GB.inStart(b));
   var ex=$('inPosX'),ey=$('inPosY');
   ex.disabled=ey.disabled=!can;
-  if(document.activeElement!==ex)ex.value=b&&b.placed?fmt(b.x,2):'';
-  if(document.activeElement!==ey)ey.value=b&&b.placed?fmt(b.y,2):'';
+  if(document.activeElement!==ex)ex.value=b&&b.placed?fmt(b.x,10):'';
+  if(document.activeElement!==ey)ey.value=b&&b.placed?fmt(b.y,10):'';
 }
 function onPos(){
   var b=posBall();if(!b||S.moving)return;
@@ -957,9 +957,9 @@ if(!window.claude){DL={save:function(o){return new Promise(function(res){
 try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(function(d){DL=d||null;var b=$('dSave');if(b&&DL)b.hidden=false}).catch(function(){})}catch(e){}
 function recName(){var d=new Date(),p=function(n){return (n<10?'0':'')+n};return 'gateball-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+'.txt'}
 function stateText(rec){
-  var L=['GBREC 1','mag='+fmt(rec.mag,4),'turn='+rec.init.turn];
-  rec.init.balls.forEach(function(b){if(b.placed)L.push('ball='+[b.id,fmt(b.x,3),fmt(b.y,3),b.next].join(','))});
-  rec.entries.forEach(function(e){L.push(e.k==='foul'?'foul='+e.id:e.k==='spark'?'spark='+[e.id,e.tid,fmt(e.a,1),fmt(e.s,1)].join(','):e.k==='place'?'place='+[e.id,fmt(e.x,3),fmt(e.y,3)].join(','):'shot='+[e.id,fmt(e.a,1),fmt(e.s,1)].join(','))});
+  var L=['GBREC 1','mag='+fmt(rec.mag,10),'turn='+rec.init.turn];
+  rec.init.balls.forEach(function(b){if(b.placed)L.push('ball='+[b.id,fmt(b.x,10),fmt(b.y,10),b.next].join(','))});
+  rec.entries.forEach(function(e){L.push(e.k==='foul'?'foul='+e.id:e.k==='spark'?'spark='+[e.id,e.tid,fmt(e.a,10),fmt(e.s,10)].join(','):e.k==='place'?'place='+[e.id,fmt(e.x,10),fmt(e.y,10)].join(','):'shot='+[e.id,fmt(e.a,10),fmt(e.s,10)].join(','))});
   return L.join('\n');
 }
 function recEntries(){ // 開始地点から今の地点までの道中すべて(置き直しは、その地点の打の前に入る)
