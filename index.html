@@ -220,9 +220,18 @@ function foulNow(b,ev,why){
   if(ev)ev.foul.push({id:b.id,why:why});
 }
 
+// 連続衝突判定: 前の位置(p0)から変位dだけ動く間に、距離mmに初めて達する割合s(0..1)。なければnull
+function ccd(p0x,p0y,dx,dy,mm){
+  var A=dx*dx+dy*dy,C=p0x*p0x+p0y*p0y-mm*mm;
+  if(A<=0||C<=0)return null;
+  var B=2*(p0x*dx+p0y*dy),disc=B*B-4*A*C;
+  if(disc<0)return null;
+  var s=(-B-Math.sqrt(disc))/(2*A);
+  return(s>=0&&s<=1)?s:null;
+}
 function sub(bs,c,h,ev){
   var r=c.d.r,hw=c.d.hw,i,j,k,b,a,p,g;
-  for(i=0;i<bs.length;i++){b=bs[i];if(b.done)continue;
+  for(i=0;i<bs.length;i++){b=bs[i];b.x0=b.x;b.y0=b.y;b._c=0;if(b.done)continue;
     if(b.fixed){b.vx=b.vy=0;continue}
     var v=Math.hypot(b.vx,b.vy);if(v===0)continue;
     var nv=v-(FRIC+DRAG*v)*h;if(nv<=.02){b.vx=b.vy=0;continue}
@@ -252,10 +261,19 @@ function sub(bs,c,h,ev){
   for(i=0;i<bs.length;i++){b=bs[i];if(b.done||b.fixed||(b.out&&!b.own))continue;
     for(k=0;k<c.P.length;k++){p=c.P[k];
       var dx=b.x-p.x,dy=b.y-p.y,m=r+p.r,d2=dx*dx+dy*dy;
-      if(d2<m*m){var d=Math.sqrt(d2)||1e-9,nx=dx/d,ny=dy/d;
-        b.x=p.x+nx*m;b.y=p.y+ny*m;
-        var vn=b.vx*nx+b.vy*ny;
-        if(vn<0){b.vx-=(1+E_POLE)*vn*nx;b.vy-=(1+E_POLE)*vn*ny}
+      if(d2<m*m){
+        var sp0=ccd(b.x0-p.x,b.y0-p.y,b.x-b.x0,b.y-b.y0,m),nx,ny,vn;
+        if(sp0!==null){ // 接触した瞬間の位置で反射し、残りの時間は反射後の速度で進む
+          var cx0=b.x0+(b.x-b.x0)*sp0,cy0=b.y0+(b.y-b.y0)*sp0;
+          nx=(cx0-p.x)/m;ny=(cy0-p.y)/m;vn=b.vx*nx+b.vy*ny;
+          if(vn<0){b.vx-=(1+E_POLE)*vn*nx;b.vy-=(1+E_POLE)*vn*ny}
+          b.x=cx0+b.vx*(1-sp0)*h;b.y=cy0+b.vy*(1-sp0)*h;
+        }else{
+          var d=Math.sqrt(d2)||1e-9;nx=dx/d;ny=dy/d;
+          b.x=p.x+nx*m;b.y=p.y+ny*m;
+          vn=b.vx*nx+b.vy*ny;
+          if(vn<0){b.vx-=(1+E_POLE)*vn*nx;b.vy-=(1+E_POLE)*vn*ny}
+        }
         if(p.goal&&b.next===3){b.next=4;b.done=true;b.vx=b.vy=0;if(ev)ev.goal.push(b.id);break}
       }}}
   for(i=0;i<bs.length;i++){a=bs[i];if(a.done)continue;
@@ -272,9 +290,14 @@ function sub(bs,c,h,ev){
       var qd=Math.sqrt(q2)||1e-9,nx2=qx/qd,ny2=qy/qd;
       if(a.fixed||b.fixed){ // 足で踏んでいる球は動かない
         var mv=a.fixed?b:a,fx=a.fixed?a:b,sg=a.fixed?-1:1,ux=nx2*sg,uy=ny2*sg;
-        mv.x=fx.x+ux*mm;mv.y=fx.y+uy*mm;
+        var sf=mv._c?null:ccd(mv.x0-fx.x,mv.y0-fx.y,mv.x-mv.x0,mv.y-mv.y0,mm);
+        if(sf!==null){
+          var fcx=mv.x0+(mv.x-mv.x0)*sf,fcy=mv.y0+(mv.y-mv.y0)*sf;
+          ux=(fcx-fx.x)/mm;uy=(fcy-fx.y)/mm;mv.x=fcx;mv.y=fcy;
+        }else{mv.x=fx.x+ux*mm;mv.y=fx.y+uy*mm}
         var vn2=mv.vx*ux+mv.vy*uy;
         if(vn2<0){mv.vx-=(1+E_BALL)*vn2*ux;mv.vy-=(1+E_BALL)*vn2*uy;if(ev)ev.touch.push([a.id,b.id])}
+        if(sf!==null){mv.x+=mv.vx*(1-sf)*h;mv.y+=mv.vy*(1-sf)*h;mv._c=1}
         continue;
       }
       var rv=(a.vx-b.vx)*nx2+(a.vy-b.vy)*ny2;
@@ -284,10 +307,19 @@ function sub(bs,c,h,ev){
         if(sh.reentry){foulNow(sh,ev,'reentry');continue}                         // 復帰中に場内の球へ当たった
         if(sh.forbid&&sh.forbid.indexOf(ot.id)>=0){foulNow(sh,ev,'retouch');continue} // このターンに当たった球へもう一度
       }
-      var o2=(mm-qd)/2;
-      a.x+=nx2*o2;a.y+=ny2*o2;b.x-=nx2*o2;b.y-=ny2*o2;
-      if(rv<0){var J=-(1+E_BALL)*rv/2;a.vx+=J*nx2;a.vy+=J*ny2;b.vx-=J*nx2;b.vy-=J*ny2;
-        if(ev)ev.touch.push([a.id,b.id])}
+      var sb=(a._c||b._c)?null:ccd(a.x0-b.x0,a.y0-b.y0,(a.x-a.x0)-(b.x-b.x0),(a.y-a.y0)-(b.y-b.y0),mm);
+      if(sb!==null){ // 接触の瞬間の位置と法線で衝突させ、残りの時間は衝突後の速度で進む
+        a.x=a.x0+(a.x-a.x0)*sb;a.y=a.y0+(a.y-a.y0)*sb;b.x=b.x0+(b.x-b.x0)*sb;b.y=b.y0+(b.y-b.y0)*sb;
+        nx2=(a.x-b.x)/mm;ny2=(a.y-b.y)/mm;rv=(a.vx-b.vx)*nx2+(a.vy-b.vy)*ny2;
+        if(rv<0){var J0=-(1+E_BALL)*rv/2;a.vx+=J0*nx2;a.vy+=J0*ny2;b.vx-=J0*nx2;b.vy-=J0*ny2;
+          if(ev)ev.touch.push([a.id,b.id])}
+        var rem=(1-sb)*h;a.x+=a.vx*rem;a.y+=a.vy*rem;b.x+=b.vx*rem;b.y+=b.vy*rem;a._c=b._c=1;
+      }else{
+        var o2=(mm-qd)/2;
+        a.x+=nx2*o2;a.y+=ny2*o2;b.x-=nx2*o2;b.y-=ny2*o2;
+        if(rv<0){var J=-(1+E_BALL)*rv/2;a.vx+=J*nx2;a.vy+=J*ny2;b.vx-=J*nx2;b.vy-=J*ny2;
+          if(ev)ev.touch.push([a.id,b.id])}
+      }
     }}
 }
 function step(st,c,dt,ev){
