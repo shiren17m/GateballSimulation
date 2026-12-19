@@ -33,7 +33,6 @@ body{background:var(--bg);color:var(--fg);font:14px/1.5 "Noto Sans JP",system-ui
   padding-block:14px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
 header.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:12px}
 h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.02em}
-#modeHint{color:var(--muted);font-size:13px}
 .app{--cl:132px;--cr:224px;display:grid;grid-template-columns:var(--cl) minmax(0,max-content) var(--cr);column-gap:10px;align-items:start;justify-content:center}
 .app.hl{--cl:0px}.app.hr{--cr:0px}
 .app.hl .left,.app.hr .right{display:none}
@@ -45,6 +44,10 @@ h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.02em}
 .blk{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .blk[hidden],[hidden]{display:none!important}
 .lbl{font-size:12px;color:var(--muted);letter-spacing:.06em}
+.lbl.hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lbl.hd .chk{color:var(--fg)}
+#blkShot .f small{display:block}
+#blkShot .row:first-child{align-items:end}
 .row{display:flex;gap:6px;align-items:center}
 .row>*{flex:1;min-width:0}
 label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);letter-spacing:.06em}
@@ -101,7 +104,6 @@ button.pt{cursor:pointer}
 
 <header class="top">
   <h1>ゲートボールシミュレーション</h1>
-  <span id="modeHint"></span>
 </header>
 <main class="app">
   <aside class="col left" id="colL">
@@ -114,6 +116,10 @@ button.pt{cursor:pointer}
       <label class="f" for="inScale">縮尺<input type="text" id="inScale" inputmode="decimal" autocomplete="off"></label>
       <label class="f" for="inMag" id="lblMag">倍率<input type="text" id="inMag" inputmode="decimal" autocomplete="off"></label>
     </section>
+    <section class="blk" id="blkTurn">
+      <div class="lbl">ターン <span id="turnLbl"></span></div>
+      <div class="row"><button class="btn" id="btnPrev" type="button" aria-label="前のターン">◀</button><button class="btn" id="btnNext" type="button" aria-label="次のターン">▶</button></div>
+    </section>
     <section class="blk" id="blkGuide">
       <div class="lbl">ガイド</div>
       <div class="seg">
@@ -122,33 +128,29 @@ button.pt{cursor:pointer}
         <button class="btn" type="button" data-g="2" aria-label="衝突予測ガイド">2</button>
       </div>
     </section>
-    <section class="blk" id="blkTurn">
-      <div class="lbl">ターン <span id="turnLbl"></span></div>
-      <div class="row"><button class="btn" id="btnPrev" type="button" aria-label="前のターン">◀</button><button class="btn" id="btnNext" type="button" aria-label="次のターン">▶</button></div>
-    </section>
   </aside>
   <div class="stage"><div class="canvasWrap"><canvas id="cv" width="800" height="600"></canvas></div></div>
   <aside class="col right" id="colR">
     <section class="blk" id="score"></section>
-    <section class="blk" id="blkTurnSel">
-      <div class="lbl">手番</div>
-      <div class="turnrow"><input type="text" id="inTurn" inputmode="numeric" autocomplete="off" aria-label="手番の球番号"><span id="turnChip"></span></div>
-      <label class="chk" for="lockTurn"><input type="checkbox" id="lockTurn"> 手番固定</label>
-      <div class="rights" id="rights" hidden></div>
+    <section class="blk" id="blkShot">
+      <div class="row">
+        <label class="f" for="inAngle"><span>角度 <small>（右=0、上=90）</small></span><input type="text" id="inAngle" inputmode="decimal" autocomplete="off"></label>
+        <label class="f" for="inStr"><span>強さ <small>0〜100</small></span><input type="text" id="inStr" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <div class="row" id="shotBtns"><button class="btn" id="btnFoul" type="button">反</button><button class="btn primary" id="btnShot" type="button">打</button></div>
     </section>
-    <section class="blk"><div class="row"><button class="btn" id="btnClrScore" type="button">得点クリア</button><button class="btn danger" id="btnClrBoard" type="button">盤面クリア</button></div></section>
     <section class="blk" id="blkPos">
-      <div class="lbl">球の位置 <small id="posHint"></small></div>
       <div class="row">
         <label class="f" for="inPosX"><span>X <small>m</small></span><input type="text" id="inPosX" inputmode="decimal" autocomplete="off"></label>
         <label class="f" for="inPosY"><span>Y <small>m</small></span><input type="text" id="inPosY" inputmode="decimal" autocomplete="off"></label>
       </div>
     </section>
-    <section class="blk" id="blkShot">
-      <label class="f" for="inAngle"><span>角度 <small>（右=0、上=90）</small></span><input type="text" id="inAngle" inputmode="decimal" autocomplete="off"></label>
-      <label class="f" for="inStr"><span>強さ <small>0〜100</small></span><input type="text" id="inStr" inputmode="decimal" autocomplete="off"></label>
-      <div class="row" id="shotBtns"><button class="btn" id="btnFoul" type="button">反</button><button class="btn primary" id="btnShot" type="button">打</button></div>
+    <section class="blk" id="blkTurnSel">
+      <div class="lbl hd"><span>手番</span><label class="chk" for="lockTurn"><input type="checkbox" id="lockTurn"> 手番固定</label></div>
+      <div class="turnrow"><input type="text" id="inTurn" inputmode="numeric" autocomplete="off" aria-label="手番の球番号"><span id="turnChip"></span></div>
+      <div class="rights" id="rights" hidden></div>
     </section>
+    <section class="blk"><div class="row"><button class="btn" id="btnClrScore" type="button">得点クリア</button><button class="btn danger" id="btnClrBoard" type="button">盤面クリア</button></div></section>
   </aside>
   <button class="tab tgL" id="tgL" type="button" aria-expanded="true" aria-controls="colL" aria-label="左メニューを出し入れ">◀</button>
   <button class="tab tgR" id="tgR" type="button" aria-expanded="true" aria-controls="colR" aria-label="右メニューを出し入れ">▶</button>
@@ -673,7 +675,6 @@ function updateUI(){
   var pl=S.mode==='place',mv=S.moving;
   $('btnMode').textContent=pl?'打':'配';
   $('btnMode').setAttribute('aria-label',pl?'打球モードへ':'配置モードへ');
-  $('modeHint').textContent=pl?'配置: 得点表の球をコートへドラッグ。ダブルクリックで消去。得点表へドラッグして戻しても外れます':'打球: 手番の球を引っ張ると角度と強さが入ります';
   $('btnRec').parentNode.parentNode.hidden=false;
   $('btnRec').hidden=pl;
   $('btnLoad').style.flex=pl?'1 1 100%':'';
@@ -726,8 +727,23 @@ function clampBall(p){
 // 配置モードでスタートエリア外に置いた球は、スタートを出た扱い(得点1)にそろえる
 function placeFix(b){cls(b);if(!GB.inStart(b)&&b.next===0)b.next=1}
 function nextUnplaced(){var b=S.st.balls.find(function(q){return!q.placed});return b?b.id:null}
+/* スマホ: 指2本でコート上でもページをスクロール。1本は従来どおり操作 */
+var tp={},twoF=false,lastMid=null;
+function tpMid(){var k=Object.keys(tp),a=tp[k[0]],b=tp[k[1]];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
 cv.addEventListener('pointerdown',function(e){
-  if(S.moving)return;
+  if(e.pointerType!=='touch')return;
+  tp[e.pointerId]={x:e.clientX,y:e.clientY};
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  if(Object.keys(tp).length>=2&&!twoF){twoF=true;endPtr(null);lastMid=tpMid()}
+});
+cv.addEventListener('pointermove',function(e){
+  if(!tp[e.pointerId])return;tp[e.pointerId]={x:e.clientX,y:e.clientY};
+  if(twoF&&Object.keys(tp).length>=2){var m=tpMid();window.scrollBy(lastMid.x-m.x,lastMid.y-m.y);lastMid=m;e.preventDefault()}
+});
+function endTouch(e){delete tp[e.pointerId];if(!Object.keys(tp).length)twoF=false}
+cv.addEventListener('pointerup',endTouch);cv.addEventListener('pointercancel',endTouch);
+cv.addEventListener('pointerdown',function(e){
+  if(S.moving||twoF)return;
   var p=toCourt(e);
   if(S.mode==='shot'){
     var b=hitBall(p,S.st.turn);
@@ -739,6 +755,7 @@ cv.addEventListener('pointerdown',function(e){
     cv.setPointerCapture(e.pointerId);renderScore();updateUI();requestDraw();e.preventDefault()}
 });
 cv.addEventListener('pointermove',function(e){
+  if(twoF)return;
   var p=toCourt(e);
   if(S.drag){
     if(Math.hypot(e.clientX-S.dragStart.x,e.clientY-S.dragStart.y)>4)S.dragMoved=true;
@@ -872,7 +889,6 @@ function updatePos(){
   ex.disabled=ey.disabled=!can;
   if(document.activeElement!==ex)ex.value=b&&b.placed?fmt(b.x,2):'';
   if(document.activeElement!==ey)ey.value=b&&b.placed?fmt(b.y,2):'';
-  $('posHint').textContent='';
 }
 function onPos(){
   var b=posBall();if(!b||S.moving)return;
@@ -921,18 +937,13 @@ function stopRec(){
     var txt=stateText(r);S.rec=null;
     dlg('<div><b>記録テキスト</b></div><textarea id="dTxt" readonly aria-label="記録テキスト"></textarea>'+
       '<div class="lbl">テキストファイル(.txt)として保存すると、読込で取り込めます。</div>'+
-      '<div class="row"><button class="btn" id="dCopy" type="button">コピー</button><button class="btn" id="dSave" type="button"'+(DL?'':' hidden')+'>ファイルに保存</button><button class="btn primary" id="dClose" type="button">閉じる</button></div>');
+      '<div class="row"><button class="btn" id="dSave" type="button"'+(DL?'':' hidden')+'>ファイルに保存</button><button class="btn primary" id="dClose" type="button">閉じる</button></div>');
     $('dTxt').value=txt;
-    $('dCopy').onclick=function(){
-      var t=$('dTxt');
-      var fb=function(){t.focus();t.select();toast('選択しました。コピーしてください')};
-      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){toast('コピーしました')},fb);else fb();
-    };
     $('dSave').onclick=function(){
       if(!DL)return;
       DL.save({filename:recName(),data:txt}).then(function(){toast('保存しました')},function(e){
         if(e&&e.code==='declined')return;
-        toast('ファイルに保存できませんでした。コピーを使ってください');
+        toast('ファイルに保存できませんでした');
       });
     };
     $('dClose').onclick=closeDlg;renderAll();
