@@ -1,6 +1,14 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ゲートボールシミュレーション</title>
-<meta name="claude:search" content="ゲートボールのコートに球を並べ、球を引っ張って角度と強さを決めて打つ物理シミュレータ。ゲートの通過順と方向を判定して得点を数え、打球の軌跡ガイド、記録の記録と読み込み、ターンの前後移動ができる。ビリヤードやカーリングの盤面シミュレータに近い。">
-<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#1d6c68">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ゲートボール"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+</head><body>
+
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <style>
 :root{
@@ -892,6 +900,9 @@ $('rights').addEventListener('click',function(e){
 function dlg(html){var d=$('dlg');d.innerHTML='<div class="card" role="dialog" aria-modal="true">'+html+'</div>';d.hidden=false}
 function closeDlg(){$('dlg').hidden=true;$('dlg').innerHTML=''}
 var DL=null;
+if(!window.claude){DL={save:function(o){return new Promise(function(res){
+  var a=document.createElement('a'),u=URL.createObjectURL(new Blob([o.data],{type:'text/plain;charset=utf-8'}));
+  a.href=u;a.download=o.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);res()})}}}
 try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(function(d){DL=d||null;var b=$('dSave');if(b&&DL)b.hidden=false}).catch(function(){})}catch(e){}
 function recName(){var d=new Date(),p=function(n){return (n<10?'0':'')+n};return 'gateball-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+'.txt'}
 function stateText(rec){
@@ -997,3 +1008,8 @@ var rzT=0;
 window.addEventListener('resize',function(){clearTimeout(rzT);rzT=setTimeout(applyFit,150)});
 resetHist();renderAll();
 </script>
+
+<script>
+if('serviceWorker' in navigator&&location.protocol!=='file:'){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+</script>
+</body></html>
