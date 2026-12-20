@@ -115,6 +115,11 @@ button.pt{cursor:pointer}
       <div class="lbl">ターン <span id="turnLbl"></span></div>
       <div class="row"><button class="btn" id="btnPrev" type="button" aria-label="前のターン">◀</button><button class="btn" id="btnNext" type="button" aria-label="次のターン">▶</button></div>
     </section>
+    <section class="blk" id="blkErr">
+      <div class="lbl">誤差</div>
+      <label class="f in" for="inErrA"><span>角度</span><input type="text" id="inErrA" inputmode="decimal" autocomplete="off"></label>
+      <label class="f in" for="inErrS"><span>強さ</span><input type="text" id="inErrS" inputmode="decimal" autocomplete="off"></label>
+    </section>
     <section class="blk" id="blkGuide">
       <div class="lbl">ガイド</div>
       <div class="seg">
@@ -403,7 +408,7 @@ return api;
 var $=function(id){return document.getElementById(id)};
 var cv=$('cv'),cx=cv.getContext('2d');
 var M=GB.MARGIN,CW=GB.COURT_W,CH=GB.COURT_H;
-var S={scale:36,scaleAuto:true,mode:'shot',lockTurn:false,guide:0,sel:null,angle:0,strength:0,moving:false,dirty:false,
+var S={scale:36,scaleAuto:true,errA:0,errS:0,mode:'shot',lockTurn:false,guide:0,sel:null,angle:0,strength:0,moving:false,dirty:false,
   extra:0,extraFor:0,touched:[],touchedFor:0,spark:null,evN:0,hist:[],hi:0,rec:null,aim:null,drag:null,ctx:null,ev:null,pending:null,gcache:null};
 S.st=GB.defaultState(+(15/(GB.BALL_D*36)).toFixed(3)); // 既定の倍率(画面サイズに左右されない)
 var dpr=Math.min(2,window.devicePixelRatio||1);
@@ -444,7 +449,7 @@ function advanceTurn(){
   var n=S.st.balls.length,cur=S.st.turn;
   for(var i=1;i<=n;i++){var id=(cur-1+i)%n+1,b=GB.ballById(S.st,id);if(!b.done){S.st.turn=id;return}}
 }
-function sameMove(a,b){return a.k===b.k&&a.id===b.id&&(a.a||0)===(b.a||0)&&(a.s||0)===(b.s||0)&&(a.tid||0)===(b.tid||0)}
+function sameMove(a,b){return a.k===b.k&&a.id===b.id&&(a.a||0)===(b.a||0)&&(a.s||0)===(b.s||0)&&(a.tid||0)===(b.tid||0)&&(a.ea||0)===(b.ea||0)&&(a.es||0)===(b.es||0)}
 /* S.moves[i] は hist[i] から hist[i+1] を作った操作。記録どおりなら先の履歴を残し、違えば分岐して捨てる */
 function applyPlace(e){var b=GB.ballById(S.st,e.id);b.placed=true;b.done=false;b.x=e.x;b.y=e.y;b.vx=b.vy=0;cls(b);return b}
 function snapPre(pre){var s=snap();s.pre=pre;return s}
@@ -464,7 +469,7 @@ function prefillFromMove(){
   var b=GB.ballById(S.st,m.id);if(!b||!b.placed||b.done)return;
   S.st.turn=m.id;
   if(m.k==='spark'&&S.spark&&S.spark.tids.indexOf(m.tid)>=0&&S.spark.id===m.id)S.spark.tid=m.tid;
-  S.angle=m.a;S.strength=m.s;S.gcache=null;
+  S.angle=m.a;S.strength=m.s;S.errA=m.ea||0;S.errS=m.es||0;S.gcache=null;
 }
 function commit(entry,stay){
   if(!stay&&!S.lockTurn)advanceTurn();
@@ -536,6 +541,16 @@ function settle0(p,ev){
   }
   return S.extra>0;
 }
+/* 誤差: 指定値(a,s)に対し、角度は上下ea度、強さは上下es%の幅で一様ランダムにずらした実際値(aa,sa)を決める。
+   記録どおりの操作(指定値・誤差設定が同じ)なら、記録した実際値をそのまま使い、結果がブレないようにする */
+function rnd(){return Math.random()*2-1}
+function withError(m){
+  m.ea=S.errA;m.es=S.errS;
+  var cur=S.moves[S.hi];
+  if(cur&&cur.aa!=null&&sameMove(cur,m)){m.aa=cur.aa;m.sa=cur.sa}
+  else{m.aa=m.a+S.errA*rnd();m.sa=Math.max(0,m.s*(1+S.errS/100*rnd()))}
+  return m;
+}
 function doShot(){
   if(S.moving)return;
   ensureFresh();
@@ -545,12 +560,13 @@ function doShot(){
   S.ctx=GB.makeCtx(S.st.mag);S.ev=GB.newEv();S.evN=0;
   var sp=S.spark,tb=sp&&GB.ballById(S.st,sp.tid);
   if(sp&&tb&&tb.placed&&!tb.done){
-    GB.startSpark(S.st,b.id,tb.id,sh.a,sh.s);
-    S.pending={k:'spark',id:b.id,tid:tb.id,a:sh.a,s:sh.s};
+    S.pending=withError({k:'spark',id:b.id,tid:tb.id,a:sh.a,s:sh.s});
+    GB.startSpark(S.st,b.id,tb.id,S.pending.aa,S.pending.sa);
   }else{
     S.spark=null;
-    S.pending={k:'shot',id:b.id,a:sh.a,s:sh.s,fromStart:GB.inStart(b)&&b.next===0};
-    GB.applyShot(S.st,b.id,sh.a,sh.s,S.touchedFor===b.id?S.touched:[]);
+    S.pending=withError({k:'shot',id:b.id,a:sh.a,s:sh.s});
+    S.pending.fromStart=GB.inStart(b)&&b.next===0;
+    GB.applyShot(S.st,b.id,S.pending.aa,S.pending.sa,S.touchedFor===b.id?S.touched:[]);
   }
   S.moving=true;acc=0;last=performance.now();S.aim=null;updateUI();kick();
 }
@@ -599,15 +615,26 @@ function guideRay(b,a){
   if(dy>1e-9)t=Math.min(t,(hy-b.y)/dy);else if(dy<-1e-9)t=Math.min(t,(lo-b.y)/dy);
   return[b.x+dx*t,b.y+dy*t];
 }
+function simPaths(b,a,s){
+  var c=GB.clone(S.st),paths={};
+  if(S.spark&&GB.ballById(c,S.spark.tid))GB.startSpark(c,b.id,S.spark.tid,a,s);else GB.applyShot(c,b.id,a,s,S.touchedFor===b.id?S.touched:[]);
+  GB.runToRest(c,{paths:paths});
+  return{paths:paths,end:c.balls.filter(function(q){return q.placed&&!q.done&&paths[q.id]&&paths[q.id].length>2})};
+}
+// 誤差レンジの両端(角度・強さそれぞれ最小/最大の組み合わせ)
+function errCombos(sh){
+  var as=S.errA>0?[sh.a-S.errA,sh.a+S.errA]:[sh.a],ss=S.errS>0?[Math.max(0,sh.s*(1-S.errS/100)),sh.s*(1+S.errS/100)]:[sh.s],out=[];
+  if(S.errA<=0&&S.errS<=0)return out;
+  as.forEach(function(a){ss.forEach(function(s){out.push([a,s])})});
+  return out;
+}
 function guidePaths(){
   var b=GB.ballById(S.st,S.st.turn),sh=readShot();
   if(!b||!b.placed||b.done||sh.s<=0)return null;
-  var key=JSON.stringify([S.st.balls.map(function(q){return[q.id,q.x,q.y,q.placed,q.next,q.done]}),S.st.turn,sh,S.st.mag,S.spark,S.touched]);
+  var key=JSON.stringify([S.st.balls.map(function(q){return[q.id,q.x,q.y,q.placed,q.next,q.done]}),S.st.turn,sh,S.st.mag,S.spark,S.touched,S.errA,S.errS]);
   if(S.gcache&&S.gcache.key===key)return S.gcache.val;
-  var c=GB.clone(S.st),paths={};
-  if(S.spark&&GB.ballById(c,S.spark.tid))GB.startSpark(c,b.id,S.spark.tid,sh.a,sh.s);else GB.applyShot(c,b.id,sh.a,sh.s,S.touchedFor===b.id?S.touched:[]);
-  GB.runToRest(c,{paths:paths});
-  var val={paths:paths,end:c.balls.filter(function(q){return q.placed&&!q.done&&paths[q.id]&&paths[q.id].length>2})};
+  var val=simPaths(b,sh.a,sh.s);
+  val.ext=errCombos(sh).map(function(q){return simPaths(b,q[0],q[1])});
   S.gcache={key:key,val:val};return val;
 }
 function draw(){
@@ -638,10 +665,25 @@ function draw(){
   if(S.guide&&cur&&cur.placed&&!cur.done&&!S.moving){
     if(S.guide===1){
       var sh=readShot(),e=guideRay(cur,sh.a);
+      if(S.errA>0){ // 角度誤差の範囲
+        cx.globalAlpha=.4;cx.strokeStyle=c('--guide');cx.lineWidth=1.2;cx.setLineDash([3,5]);
+        [sh.a-S.errA,sh.a+S.errA].forEach(function(aa){var ee=guideRay(cur,aa);cx.beginPath();cx.moveTo(X(cur.x),Y(cur.y));cx.lineTo(X(ee[0]),Y(ee[1]));cx.stroke()});
+        cx.setLineDash([]);cx.globalAlpha=1;
+      }
       cx.strokeStyle=c('--guide');cx.lineWidth=1.5;cx.setLineDash([7,5]);cx.beginPath();cx.moveTo(X(cur.x),Y(cur.y));cx.lineTo(X(e[0]),Y(e[1]));cx.stroke();cx.setLineDash([]);
     }else{
       var gp=guidePaths();
       if(gp){
+        cx.globalAlpha=.35; // 誤差レンジの両端
+        gp.ext.forEach(function(ex){
+          Object.keys(ex.paths).forEach(function(id){
+            var pts=ex.paths[id];if(pts.length<3)return;
+            cx.strokeStyle=(+id===cur.id)?c('--guide'):c('--guide2');cx.lineWidth=1.2;cx.setLineDash([2,4]);cx.beginPath();
+            pts.forEach(function(q,k){k?cx.lineTo(X(q[0]),Y(q[1])):cx.moveTo(X(q[0]),Y(q[1]))});cx.stroke();cx.setLineDash([]);
+          });
+          ex.end.forEach(function(q){cx.strokeStyle=(q.id===cur.id)?c('--guide'):c('--guide2');cx.lineWidth=1.2;cx.beginPath();cx.arc(X(q.x),Y(q.y),d.r*sc,0,7);cx.stroke()});
+        });
+        cx.globalAlpha=1;
         Object.keys(gp.paths).forEach(function(id){
           var pts=gp.paths[id];if(pts.length<3)return;
           cx.strokeStyle=(+id===cur.id)?c('--guide'):c('--guide2');cx.lineWidth=1.8;cx.setLineDash([6,4]);cx.beginPath();
@@ -726,6 +768,8 @@ function updateUI(){
   if(document.activeElement!==$('inMag'))$('inMag').value=fmt(S.st.mag,3);
   if(document.activeElement!==$('inAngle'))$('inAngle').value=fmt(S.angle,10);
   if(document.activeElement!==$('inStr'))$('inStr').value=fmt(S.strength,10);
+  if(document.activeElement!==$('inErrA'))$('inErrA').value=fmt(S.errA,1);
+  if(document.activeElement!==$('inErrS'))$('inErrS').value=fmt(S.errS,1);
   $('btnShot').textContent=S.spark?'スパーク':'打';
   var rh='';
   if(S.spark){
@@ -839,6 +883,13 @@ bindNum('inScale',function(v){if(isFinite(v)&&v>=8&&v<=120){S.scale=v;S.scaleAut
 bindNum('inMag',function(v){if(isFinite(v)&&v>=.2&&v<=60&&v!==S.st.mag){S.st.mag=v;invalidate()}});
 $('inAngle').addEventListener('input',function(){var v=num($('inAngle').value);if(isFinite(v)){S.angle=v;S.gcache=null;requestDraw()}});
 $('inStr').addEventListener('input',function(){var v=num($('inStr').value);if(isFinite(v)){S.strength=v;S.gcache=null;requestDraw()}});
+function errBind(id,key){
+  var el=$(id);
+  el.addEventListener('input',function(){var v=num(el.value);if(isFinite(v)){S[key]=Math.min(100,Math.max(0,Math.round(v*10)/10));S.gcache=null;requestDraw()}});
+  el.addEventListener('blur',function(){updateUI()});
+  el.addEventListener('keydown',function(e){if(e.key==='Enter')el.blur()});
+}
+errBind('inErrA','errA');errBind('inErrS','errS');
 $('inTurn').addEventListener('change',function(){
   var v=Math.round(num($('inTurn').value));
   if(v>=1&&v<=10){S.st.turn=v;S.gcache=null}else toast('球番号は1〜10です');
@@ -959,7 +1010,7 @@ function recName(){var d=new Date(),p=function(n){return (n<10?'0':'')+n};return
 function stateText(rec){
   var L=['GBREC 1','mag='+fmt(rec.mag,10),'turn='+rec.init.turn];
   rec.init.balls.forEach(function(b){if(b.placed)L.push('ball='+[b.id,fmt(b.x,10),fmt(b.y,10),b.next].join(','))});
-  rec.entries.forEach(function(e){L.push(e.k==='foul'?'foul='+e.id:e.k==='spark'?'spark='+[e.id,e.tid,fmt(e.a,10),fmt(e.s,10)].join(','):e.k==='place'?'place='+[e.id,fmt(e.x,10),fmt(e.y,10)].join(','):'shot='+[e.id,fmt(e.a,10),fmt(e.s,10)].join(','))});
+  rec.entries.forEach(function(e){L.push(e.k==='foul'?'foul='+e.id:e.k==='spark'?'spark='+[e.id,e.tid,fmt(e.a,10),fmt(e.s,10),fmt(e.ea||0,1),fmt(e.es||0,1),fmt(e.aa==null?e.a:e.aa,10),fmt(e.sa==null?e.s:e.sa,10)].join(','):e.k==='place'?'place='+[e.id,fmt(e.x,10),fmt(e.y,10)].join(','):'shot='+[e.id,fmt(e.a,10),fmt(e.s,10),fmt(e.ea||0,1),fmt(e.es||0,1),fmt(e.aa==null?e.a:e.aa,10),fmt(e.sa==null?e.s:e.sa,10)].join(','))});
   return L.join('\n');
 }
 function recEntries(){ // 開始地点から今の地点までの道中すべて(置き直しは、その地点の打の前に入る)
@@ -1007,9 +1058,9 @@ function loadText(txt){
     var i=l.indexOf('='),k=l.slice(0,i),v=l.slice(i+1).split(',').map(Number);
     if(k==='mag')mag=v[0];else if(k==='turn')turn=v[0];
     else if(k==='ball')balls.push(v);
-    else if(k==='shot')ents.push({k:'shot',id:v[0],a:v[1],s:v[2]});
+    else if(k==='shot')ents.push({k:'shot',id:v[0],a:v[1],s:v[2],ea:v[3]||0,es:v[4]||0,aa:v.length>5?v[5]:v[1],sa:v.length>6?v[6]:v[2]});
     else if(k==='foul')ents.push({k:'foul',id:v[0]});
-    else if(k==='spark')ents.push({k:'spark',id:v[0],tid:v[1],a:v[2],s:v[3]});
+    else if(k==='spark')ents.push({k:'spark',id:v[0],tid:v[1],a:v[2],s:v[3],ea:v[4]||0,es:v[5]||0,aa:v.length>6?v[6]:v[2],sa:v.length>7?v[7]:v[3]});
     else if(k==='place')ents.push({k:'place',id:v[0],x:v[1],y:v[2]});
   });
   if(!isFinite(mag)||(!balls.length&&!ents.length)){toast('記録を読み込めませんでした');return}
@@ -1026,8 +1077,8 @@ function loadText(txt){
     var keep=false;
     if(e.k==='foul'){GB.sendOut(b);GB.resolveOut(S.st);S.extra=0;S.spark=null}
     else{
-      if(e.k==='spark'){var tb=GB.ballById(S.st,e.tid);if(!tb||!tb.placed||tb.done)return;if(S.spark)S.spark.tid=e.tid;GB.startSpark(S.st,e.id,e.tid,e.a,e.s)}
-      else{e.fromStart=GB.inStart(b)&&b.next===0;GB.applyShot(S.st,e.id,e.a,e.s,S.touchedFor===e.id?S.touched:[])}
+      if(e.k==='spark'){var tb=GB.ballById(S.st,e.tid);if(!tb||!tb.placed||tb.done)return;if(S.spark)S.spark.tid=e.tid;GB.startSpark(S.st,e.id,e.tid,e.aa,e.sa)}
+      else{e.fromStart=GB.inStart(b)&&b.next===0;GB.applyShot(S.st,e.id,e.aa,e.sa,S.touchedFor===e.id?S.touched:[])}
       keep=settle(e,GB.runToRest(S.st));
     }
     if(!keep)advanceTurn();
