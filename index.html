@@ -408,7 +408,7 @@ return api;
 var $=function(id){return document.getElementById(id)};
 var cv=$('cv'),cx=cv.getContext('2d');
 var M=GB.MARGIN,CW=GB.COURT_W,CH=GB.COURT_H;
-var S={scale:36,scaleAuto:true,errA:0,errS:0,mode:'shot',lockTurn:false,guide:0,sel:null,angle:0,strength:0,moving:false,dirty:false,
+var S={scale:36,scaleAuto:true,magAuto:true,errA:0,errS:0,mode:'shot',lockTurn:false,guide:0,sel:null,angle:0,strength:0,moving:false,dirty:false,
   extra:0,extraFor:0,touched:[],touchedFor:0,spark:null,evN:0,hist:[],hi:0,rec:null,aim:null,drag:null,ctx:null,ev:null,pending:null,gcache:null};
 S.st=GB.defaultState(+(15/(GB.BALL_D*36)).toFixed(3)); // 既定の倍率(画面サイズに左右されない)
 var dpr=Math.min(2,window.devicePixelRatio||1);
@@ -880,7 +880,7 @@ function bindNum(id,fn){
   el.addEventListener('keydown',function(e){if(e.key==='Enter')el.blur()});
 }
 bindNum('inScale',function(v){if(isFinite(v)&&v>=8&&v<=120){S.scale=v;S.scaleAuto=false}});
-bindNum('inMag',function(v){if(isFinite(v)&&v>=.2&&v<=60&&v!==S.st.mag){S.st.mag=v;invalidate()}});
+bindNum('inMag',function(v){if(isFinite(v)&&v>=.2&&v<=60&&v!==S.st.mag){S.st.mag=v;S.magAuto=false;invalidate()}});
 $('inAngle').addEventListener('input',function(){var v=num($('inAngle').value);if(isFinite(v)){S.angle=v;S.gcache=null;requestDraw()}});
 $('inStr').addEventListener('input',function(){var v=num($('inStr').value);if(isFinite(v)){S.strength=v;S.gcache=null;requestDraw()}});
 function errBind(id,key){
@@ -1064,7 +1064,7 @@ function loadText(txt){
     else if(k==='place')ents.push({k:'place',id:v[0],x:v[1],y:v[2]});
   });
   if(!isFinite(mag)||(!balls.length&&!ents.length)){toast('記録を読み込めませんでした');return}
-  S.st.mag=mag;
+  S.st.mag=mag;S.magAuto=false;
   S.st.balls.forEach(function(b){b.placed=false;b.done=false;b.next=0;b.vx=b.vy=0});
   balls.forEach(function(v){var b=GB.ballById(S.st,v[0]);if(!b)return;b.placed=true;b.x=v[1];b.y=v[2];b.next=v[3]||0;b.done=false;cls(b)});
   S.st.turn=turn;S.rec=null;S.mode='shot';S.sel=null;
@@ -1099,7 +1099,14 @@ function fitScale(){
   var v=Math.floor(Math.min(availW/(CW+2*M),availH/(CH+2*M))*10)/10;
   return Math.max(8,Math.min(120,v));
 }
-function applyFit(){if(!S.scaleAuto)return;var v=fitScale();if(v!==S.scale){S.scale=v;updateUI();requestDraw()}}
+// 倍率の自動設定: 画面上の球の直径が約15pxになる値。履歴がまっさらな間だけ追従し、打った後・記録読込後・手入力後は固定
+function autoMag(){
+  if(!S.magAuto||!S.scaleAuto||S.hist.length!==1||S.hi!==0||S.rec)return false;
+  var m=Math.min(60,Math.max(.2,+(15/(GB.BALL_D*S.scale)).toFixed(3)));
+  if(m===S.st.mag)return false;
+  S.st.mag=m;S.hist[0].mag=m;S.gcache=null;return true;
+}
+function applyFit(){if(!S.scaleAuto)return;var v=fitScale();var ch=false;if(v!==S.scale){S.scale=v;ch=true}if(autoMag())ch=true;if(ch){updateUI();requestDraw()}}
 function tabs(){$('tgL').textContent=app.classList.contains('hl')?'▶':'◀';$('tgR').textContent=app.classList.contains('hr')?'◀':'▶'}
 function setPanel(side,open){
   app.classList.toggle(side==='L'?'hl':'hr',!open);
@@ -1111,7 +1118,7 @@ $('tgR').addEventListener('click',function(){setPanel('R',app.classList.contains
 S.scale=fitScale();
 var rzT=0;
 window.addEventListener('resize',function(){clearTimeout(rzT);rzT=setTimeout(applyFit,150)});
-resetHist();renderAll();
+resetHist();autoMag();renderAll();
 </script>
 
 <script>
