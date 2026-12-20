@@ -53,7 +53,7 @@ label.f small{font-size:11px;letter-spacing:0}
 input[type=text]{width:100%;font:inherit;font-variant-numeric:tabular-nums;color:var(--fg);background:var(--bg);
   border:1px solid var(--line);border-radius:5px;padding:6px 8px;min-height:34px}
 select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:3px 4px;min-height:30px}
-.btn{font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:6px 4px;min-height:36px;cursor:pointer;white-space:nowrap}
+.btn{touch-action:manipulation;-webkit-user-select:none;user-select:none;font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:6px 4px;min-height:36px;cursor:pointer;white-space:nowrap}
 .btn:hover{border-color:var(--accent)}
 .btn:disabled{opacity:.4;cursor:default}
 .btn.primary,.btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:transparent}
@@ -912,8 +912,23 @@ $('btnMode').addEventListener('click',function(){
     var b=GB.ballById(S.st,S.st.turn);if(b&&b.done)advanceTurn()}
   renderAll();
 });
-$('btnPrev').addEventListener('click',function(){var lo=S.rec?S.rec.start:0;if(S.hi>lo){S.hi--;restore(S.hist[S.hi]);S.gcache=null;prefillFromMove();renderAll()}});
-$('btnNext').addEventListener('click',function(){if(S.hi<S.hist.length-1){S.hi++;restore(S.hist[S.hi]);S.gcache=null;prefillFromMove();renderAll()}});
+function stepPrev(){var lo=S.rec?S.rec.start:0;if(S.hi>lo&&!S.moving){S.hi--;restore(S.hist[S.hi]);S.gcache=null;prefillFromMove();renderAll();return true}return false}
+function stepNext(){if(S.hi<S.hist.length-1&&!S.moving){S.hi++;restore(S.hist[S.hi]);S.gcache=null;prefillFromMove();renderAll();return true}return false}
+// 長押しで連続移動: 押した瞬間に1手、0.4秒後から0.09秒ごとに繰り返し。端に着くか指を離すと止まる
+function holdRepeat(id,step){
+  var el=$(id),t1=0,t2=0;
+  function stop(){clearTimeout(t1);clearInterval(t2);t1=t2=0}
+  el.addEventListener('pointerdown',function(e){
+    if(e.button!==undefined&&e.button!==0)return;if(el.disabled)return;
+    stop();
+    if(!step()){return}
+    t1=setTimeout(function(){t2=setInterval(function(){if(!step())stop()},90)},400);
+  });
+  ['pointerup','pointercancel','pointerleave','blur'].forEach(function(ev){el.addEventListener(ev,stop)});
+  el.addEventListener('click',function(e){if(e.detail>0)return;step()}); // キーボード操作(Enter/Space)は1手ずつ
+  el.addEventListener('contextmenu',function(e){e.preventDefault()});
+}
+holdRepeat('btnPrev',stepPrev);holdRepeat('btnNext',stepNext);
 $('btnClrScore').addEventListener('click',function(){
   S.st.balls.forEach(function(b){b.next=0;b.done=false});
   if(S.mode==='shot'){var had=S.hist.length>1;resetHist();if(S.rec)S.rec=null;if(had)toast('得点を消去したため記録も消去しました')}else invalidate();
