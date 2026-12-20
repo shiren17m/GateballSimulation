@@ -410,7 +410,7 @@ var cv=$('cv'),cx=cv.getContext('2d');
 var M=GB.MARGIN,CW=GB.COURT_W,CH=GB.COURT_H;
 var S={scale:36,scaleAuto:true,magAuto:true,errA:0,errS:0,mode:'shot',lockTurn:false,guide:0,sel:null,angle:0,strength:0,moving:false,dirty:false,
   extra:0,extraFor:0,touched:[],touchedFor:0,spark:null,evN:0,hist:[],hi:0,rec:null,aim:null,drag:null,ctx:null,ev:null,pending:null,gcache:null};
-S.st=GB.defaultState(+(15/(GB.BALL_D*36)).toFixed(3)); // 既定の倍率(画面サイズに左右されない)
+S.st=GB.defaultState(+(5/(GB.BALL_D*36)).toFixed(3)); // 既定の倍率(画面サイズに左右されない)
 var dpr=Math.min(2,window.devicePixelRatio||1);
 var PROG=['1門前','2門前','3門前','ゴール前','上がり'];
 var raf=0,last=0,acc=0,toastT=0;
@@ -1099,10 +1099,10 @@ function fitScale(){
   var v=Math.floor(Math.min(availW/(CW+2*M),availH/(CH+2*M))*10)/10;
   return Math.max(8,Math.min(120,v));
 }
-// 倍率の自動設定: 画面上の球の直径が約15pxになる値。履歴がまっさらな間だけ追従し、打った後・記録読込後・手入力後は固定
+// 倍率の自動設定: 画面上の球の直径が約5pxになる値。履歴がまっさらな間だけ追従し、打った後・記録読込後・手入力後は固定
 function autoMag(){
   if(!S.magAuto||!S.scaleAuto||S.hist.length!==1||S.hi!==0||S.rec)return false;
-  var m=Math.min(60,Math.max(.2,+(15/(GB.BALL_D*S.scale)).toFixed(3)));
+  var m=Math.min(60,Math.max(.2,+(5/(GB.BALL_D*S.scale)).toFixed(3)));
   if(m===S.st.mag)return false;
   S.st.mag=m;S.hist[0].mag=m;S.gcache=null;return true;
 }
