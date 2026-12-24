@@ -93,6 +93,12 @@ button.pt{cursor:pointer}
 #dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:30;
   padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
 #dlg .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;width:min(520px,100%);display:flex;flex-direction:column;gap:10px}
+#dlg .card.help{max-height:min(86vh,720px);overflow:auto;gap:6px;line-height:1.6;font-size:13px}
+#dlg .card.help h3{margin:10px 0 2px;font-size:13px;color:var(--accent)}
+#dlg .card.help h2{margin:0;font-size:16px}
+#dlg .card.help ul{margin:0;padding-left:1.2em}
+#dlg .card.help kbd{font:12px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--bg)}
+#dlg .card.help .hdr{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:-16px;background:var(--panel);padding:8px 0;margin-top:-8px}
 #dlg textarea{width:100%;height:240px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:8px}
 @media (max-width:600px){
   .app{grid-template-columns:minmax(0,1fr)}
@@ -136,6 +142,7 @@ button.pt{cursor:pointer}
       </div>
     </section>
     <section class="blk" id="blkNum"><label class="chk" for="hideNum"><input type="checkbox" id="hideNum"> 番号非表示</label></section>
+    <section class="blk"><button class="btn" id="btnHelp" type="button">使い方</button></section>
   </aside>
   <div class="stage"><div class="canvasWrap" id="cvWrap"><canvas id="cv" width="800" height="600"></canvas></div><div class="hbarwrap"><div class="hbar" id="hbar"><div class="hthumb" id="hthumb"></div></div></div></div>
   <aside class="col right" id="colR">
@@ -727,9 +734,9 @@ function draw(){
   // 引っ張り表示
   if(S.aim&&cur&&cur.placed){
     cx.strokeStyle=c('--muted');cx.lineWidth=2;cx.beginPath();cx.moveTo(X(cur.x),Y(cur.y));cx.lineTo(X(S.aim.x),Y(S.aim.y));cx.stroke();
-    var sh2=readShot(),L=.8,a=sh2.a*Math.PI/180,tx2=cur.x+Math.cos(a)*L,ty2=cur.y+Math.sin(a)*L;
+    if(S.guide===0){var sh2=readShot(),L=.8,a=sh2.a*Math.PI/180,tx2=cur.x+Math.cos(a)*L,ty2=cur.y+Math.sin(a)*L;
     cx.strokeStyle=c('--guide');cx.lineWidth=3;cx.beginPath();cx.moveTo(X(cur.x),Y(cur.y));cx.lineTo(X(tx2),Y(ty2));cx.stroke();
-    cx.fillStyle=c('--guide');cx.beginPath();cx.arc(X(tx2),Y(ty2),4,0,7);cx.fill();
+    cx.fillStyle=c('--guide');cx.beginPath();cx.arc(X(tx2),Y(ty2),4,0,7);cx.fill()}
   }
 }
 function requestDraw(){if(!raf)raf=requestAnimationFrame(function(t){raf=0;last=t;draw()})}
@@ -812,6 +819,8 @@ function clampBall(p){
   return{x:Math.min(CW+M-r,Math.max(-M+r,p.x)),y:Math.min(CH+M-r,Math.max(-M+r,p.y))};
 }
 // 配置モードでスタートエリア外に置いた球は、スタートを出た扱い(得点1)にそろえる
+// 打球モードで位置を調整できる球: 未配置、またはスタートエリア内で、まだ出発していない球(得点0)。アウトボールは不可
+function adjustable(b){return !b.placed||(GB.inStart(b)&&b.next===0)}
 function placeFix(b){cls(b);if(!GB.inStart(b)&&b.next===0)b.next=1}
 function nextUnplaced(){var b=S.st.balls.find(function(q){return!q.placed});return b?b.id:null}
 /* スマホ: 指2本でコート上でもページをスクロール。1本は従来どおり操作 */
@@ -977,7 +986,7 @@ $('score').addEventListener('pointerdown',function(e){
   var id=+chip.dataset.chip,b0=GB.ballById(S.st,id);
   if(S.mode!=='place'){
     if(b0.done)return;
-    if(!b0.placed||GB.inStart(b0)){cd={id:id,x:e.clientX,y:e.clientY,ghost:null,shot:true};e.preventDefault();return}
+    if(adjustable(b0)){cd={id:id,x:e.clientX,y:e.clientY,ghost:null,shot:true};e.preventDefault();return}
     return;
   }
   cd={id:id,x:e.clientX,y:e.clientY,ghost:null};e.preventDefault();
@@ -1017,7 +1026,7 @@ $('score').addEventListener('click',function(e){
 function posBall(){return GB.ballById(S.st,S.mode==='place'?S.sel:S.st.turn)} // 配置モードでは選んだ球、打球モードでは手番の球
 function updatePos(){
   var b=posBall(),pl=S.mode==='place';
-  var can=!S.moving&&!!b&&(pl||!b.placed||GB.inStart(b));
+  var can=!S.moving&&!!b&&(pl||adjustable(b));
   var ex=$('inPosX'),ey=$('inPosY');
   ex.disabled=ey.disabled=!can;
   if(document.activeElement!==ex)ex.value=b&&b.placed?fmt(b.x,10):'';
@@ -1026,7 +1035,7 @@ function updatePos(){
 function onPos(){
   var b=posBall();if(!b||S.moving)return;
   var pl=S.mode==='place';
-  if(!pl&&b.placed&&!GB.inStart(b)){updateUI();return}
+  if(!pl&&!adjustable(b)){updateUI();return}
   var x=num($('inPosX').value),y=num($('inPosY').value);
   if(!isFinite(x))x=b.placed?b.x:NaN;
   if(!isFinite(y))y=b.placed?b.y:NaN;
@@ -1209,6 +1218,43 @@ function updateHbar(){
   });
   window.addEventListener('resize',updateHbar);
 })();
+
+/* 使い方 */
+var HELP='<div class="hdr"><h2>使い方</h2><button class="btn" type="button" id="helpClose">閉じる</button></div>'+
+'<h3>モード</h3><ul><li>左上のボタンで、配置モードと打球モードを切り替えます。</li></ul>'+
+'<h3>配置モード</h3><ul>'+
+'<li>右の得点表の球を、コートへドラッグして置きます。置いた球は、ドラッグで動かせます。</li>'+
+'<li>球をダブルクリックするか、得点表へドラッグして戻すと削除されます。</li>'+
+'<li>得点表の球の下の数字を押すと、その球の得点が変わります。</li>'+
+'<li>倍率（球、ゲート、ゴールの大きさ）を変えられます。</li></ul>'+
+'<h3>打球モード</h3><ul>'+
+'<li>得点表の球をスタートエリアへドラッグして置けます。</li>'+
+'<li>未通過球は、X・Yの入力で位置を調整できます。</li>'+
+'<li>手番の球をコート上で引っ張ると、角度と強さが入ります。角度は、右が0で、反時計回りに増えます。</li>'+
+'<li>角度と強さは数値を直接入力することもできます。</li>'+
+'<li>「打」を押すと、設定した角度と強さで打ちます。</li>'+
+'<li>「手番固定」にチェックすると、手番は移りません。手番の欄に番号を入力して、変えることもできます。</li>'+
+'<li>「反」を押すと反則となり、手番の球が、最も近いラインの外側10cmに置かれます。</li>'+
+'</ul>'+
+'<h3>誤差</h3><ul><li>角度は上下に○度、強さは上下に○%の幅で、打つたびにランダムにずれます。0で誤差は無くなります。</li></ul>'+
+'<h3>ガイド</h3><ul><li>×はガイドなし、1は打つ方向のガイド線、2は球の動きの予測です。</li></ul>'+
+'<h3>ターンと記録</h3><ul>'+
+'<li>「ターン」の◀▶で、ターンを前後できます。押し続けると、連続で動きます。</li>'+
+'<li>「記録」を押すと、記録を始めます。もう一度押すと終了して、テキストが出ます。「ファイルに保存」で、ファイルにできます。</li>'+
+'<li>「読込」で記録を読み込みます。◀▶か「打」で、記録を再生します。</li>'+
+'<li>配置や倍率、得点を変えて打つと、記録は消えます。</li>'+
+'<li>「盤面クリア」で、コート上の球を削除します。「得点クリア」で、得点を0に戻します。</li></ul>'+
+'<h3>表示の操作</h3><ul>'+
+'<li>縮尺は、左の欄に入力できます。スマホは、指2本のピンチで変わります。PCは、<kbd>Shift</kbd>を押しながらホイールでも変更できます。</li>'+
+'<li>コートが横幅より大きいときは、<kbd>Ctrl</kbd>を押しながらホイールで、横にスクロールします。マウスを下端に近づけると、スクロールバーも出ます。</li>'+
+'<li>スマホは、指2本を動かすと、コートの上でもページをスクロールできます。</li></ul>';
+function openHelp(){
+  dlg(HELP);var c=$('dlg').firstChild;c.classList.add('help');
+  $('helpClose').addEventListener('click',closeDlg);$('helpClose').focus();
+}
+$('btnHelp').addEventListener('click',openHelp);
+$('dlg').addEventListener('pointerdown',function(e){if(e.target===$('dlg')&&$('dlg').firstChild&&$('dlg').firstChild.classList.contains('help'))closeDlg()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('dlg').hidden&&$('dlg').firstChild&&$('dlg').firstChild.classList.contains('help'))closeDlg()});
 </script>
 
 <script>
